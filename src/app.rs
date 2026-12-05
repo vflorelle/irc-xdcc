@@ -3,7 +3,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use eframe::egui::containers::menu::{MenuButton, MenuConfig};
@@ -23,6 +23,23 @@ use crate::state::{Activity, BufKind, Buffer, ConnStatus, Focus, LineKind, Share
 use crate::{fonts, transfers};
 
 pub const APP_NAME: &str = "irc-xdcc";
+
+/// Fenêtre du programme (principale ou ouverte à part) : titre, nom et icône communs pour le bureau
+/// (regroupement dans la barre des tâches, autorisations).
+pub fn viewport(title: impl Into<String>) -> ViewportBuilder {
+    const SIZE: usize = 64;
+    static ICON: LazyLock<Arc<egui::IconData>> = LazyLock::new(|| {
+        Arc::new(egui::IconData {
+            rgba: crate::icon::rgba(SIZE),
+            width: SIZE as u32,
+            height: SIZE as u32,
+        })
+    });
+    ViewportBuilder::default()
+        .with_title(title)
+        .with_app_id(APP_NAME)
+        .with_icon(ICON.clone())
+}
 
 /// Couleurs d'un thème.
 struct Palette {
@@ -499,9 +516,7 @@ impl eframe::App for App {
         let mut focused_detached = None;
         for (focus, viewport) in self.detached.clone() {
             let title = format!("{APP_NAME} — {}", window_title(&st, &focus));
-            let builder = ViewportBuilder::default()
-                .with_title(title)
-                .with_inner_size([800.0, 550.0]);
+            let builder = self::viewport(title).with_inner_size([800.0, 550.0]);
             let mut close = false;
             ctx.show_viewport_immediate(viewport, builder, |ui, _| {
                 if ui.input(|i| i.viewport().focused == Some(true)) {

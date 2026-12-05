@@ -22,6 +22,11 @@ Un seul `.exe` autonome, sans DLL ni installation.
   [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild) dans le `PATH` ; zig sert
   d'éditeur de liens pour Windows.
 
+Pour Windows, `build.rs` inscrit dans l'exécutable son icône (celle des fenêtres, une bulle de
+discussion et une flèche de téléchargement dessinées par `src/icon.rs` à chaque taille) et sa
+fiche de version (*Propriétés*, *Détails* : nom, version, licence), compilées par `windres` de
+MinGW s'il est là (avec Docker), sinon par zig.
+
 Les tests comprennent un scénario complet contre un faux serveur IRC et un faux bot XDCC
 (pseudo de secours, perform, favoris, file, DCC actif, passif, reprise, fichier déjà complet, bot
 absent et envoi tardif, file d'attente du bot, fenêtre des messages, réponses CTCP, mode
@@ -47,11 +52,12 @@ téléchargeables dans les artefacts de l'exécution. Pour publier une version, 
   minutes), qui garde le titre, les notes et la case préversion choisis.
 
 Le numéro donné remplace celui de `Cargo.toml` dans les exécutables (menu *Aide*, réponse
-complète à VERSION proposée dans les options) ; celui du dépôt ne sert qu'aux compilations
-locales. La version GitHub contient `irc-xdcc-windows-x86_64.exe`, `irc-xdcc-linux-x86_64`
-(à rendre exécutable : `chmod +x`) et leurs sommes de contrôle (`SHA256SUMS`) ; créée par la CI,
-elle a des notes tirées des commits. L'exécutable Linux ne demande que la glibc 2.17 (2012) : il
-démarre sur toutes les distributions actuelles, et même bien plus anciennes.
+complète à VERSION proposée dans les options, fiche de version sous Windows) ; celui du dépôt
+ne sert qu'aux compilations locales. La version GitHub contient `irc-xdcc-windows-x86_64.exe`,
+`irc-xdcc-linux-x86_64` (à rendre exécutable : `chmod +x`) et leurs sommes de contrôle
+(`SHA256SUMS`) ; créée par la CI, elle a des notes tirées des commits. L'exécutable Linux ne
+demande que la glibc 2.17 (2012) : il démarre sur toutes les distributions actuelles, et même
+bien plus anciennes.
 
 ## Licence
 

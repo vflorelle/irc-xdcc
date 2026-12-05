@@ -13,6 +13,7 @@ mod dcc;
 mod explorer;
 mod fonts;
 mod format;
+mod icon;
 mod ident;
 mod irc;
 mod net;
@@ -24,14 +25,11 @@ mod state;
 mod transfers;
 mod upnp;
 
-use eframe::egui;
-
 fn main() {
     let loaded = config::Config::load();
     i18n::set(loaded.0.display.language);
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(app::APP_NAME)
+        viewport: app::viewport(app::APP_NAME)
             .with_inner_size([1100.0, 700.0])
             .with_min_inner_size([500.0, 300.0]),
         // Les polices du système sont ajoutées par l'application (fonts::SystemFonts).
