@@ -6,11 +6,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use eframe::egui::containers::menu::{MenuButton, MenuConfig};
 use eframe::egui::text::{CCursor, CCursorRange, LayoutJob};
 use eframe::egui::text_edit::TextEditState;
 use eframe::egui::{
-    self, Color32, CursorIcon, FontId, Galley, Id, Key, Label, Modifiers, RichText, ScrollArea, Sense, TextEdit,
-    TextFormat, UserAttentionType, ViewportBuilder, ViewportCommand, ViewportId, vec2,
+    self, Color32, CursorIcon, FontId, Galley, Id, Key, Label, Modifiers, PopupCloseBehavior, RichText, ScrollArea,
+    Sense, TextEdit, TextFormat, UserAttentionType, ViewportBuilder, ViewportCommand, ViewportId, vec2,
 };
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -358,6 +359,26 @@ impl App {
     }
 }
 
+/// Menu de la barre dont certaines entrées se choisissent aussi au clic molette, qui le laisse
+/// ouvert pour en choisir d'autres ; les entrées le ferment elles-mêmes ([`picked`], [`closing`]).
+fn sticky_menu(ui: &mut egui::Ui, title: String, content: impl FnOnce(&mut egui::Ui)) {
+    let config = MenuConfig::find(ui).close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+    MenuButton::new(title).config(config).ui(ui, content);
+}
+
+/// Entrée de [`sticky_menu`] choisie au clic, qui ferme le menu, ou au clic molette.
+fn picked(response: egui::Response, ui: &egui::Ui) -> bool {
+    response.middle_clicked() || closing(response, ui)
+}
+
+/// Entrée de [`sticky_menu`] choisie au clic, qui ferme le menu.
+fn closing(response: egui::Response, ui: &egui::Ui) -> bool {
+    if response.clicked() {
+        ui.close();
+    }
+    response.clicked()
+}
+
 /// Fenêtre native d'une fenêtre ouverte à part, choisie à son ouverture.
 fn viewport_id(focus: &Focus) -> ViewportId {
     ViewportId::from_hash_of(("fenêtre", focus))
@@ -464,7 +485,7 @@ impl eframe::App for App {
         let pal = palette(display.theme);
         egui::Panel::left("tree")
             .resizable(true)
-            .default_size(180.0)
+            .default_size(200.0)
             .show(ui, |ui| self.tree(ui, &mut st, &pal));
         let selected = self.selected.clone();
         egui::CentralPanel::default()
@@ -607,11 +628,8 @@ impl App {
                 consume_exact(i, Modifiers::CTRL, Key::W),
             )
         });
-        if (back || forward)
-            && let Some(focus) = self.history_step(if back { -1 } else { 1 })
-        {
-            self.navigating = true;
-            self.selected = focus;
+        if back || forward {
+            self.go(if back { -1 } else { 1 });
         }
         if close {
             self.close(st, &self.selected.clone());
@@ -644,17 +662,30 @@ impl App {
         self.history = kept;
     }
 
-    /// Fenêtre précédente (`-1`) ou suivante (`1`) dans l'ordre de visite, en sautant la fenêtre
-    /// affichée ; aucune au bout de la liste.
-    fn history_step(&mut self, step: isize) -> Option<Focus> {
+    /// Position de la fenêtre précédente (`-1`) ou suivante (`1`) dans l'ordre de visite, en
+    /// sautant la fenêtre affichée ; aucune au bout de la liste.
+    fn history_target(&self, step: isize) -> Option<usize> {
         let mut pos = self.history_pos;
         loop {
             pos = pos.checked_add_signed(step)?;
-            let focus = self.history.get(pos)?;
-            if *focus != self.selected {
-                self.history_pos = pos;
-                return Some(focus.clone());
+            if *self.history.get(pos)? != self.selected {
+                return Some(pos);
             }
+        }
+    }
+
+    fn history_step(&mut self, step: isize) -> Option<Focus> {
+        let pos = self.history_target(step)?;
+        self.history_pos = pos;
+        Some(self.history[pos].clone())
+    }
+
+    /// Affiche la fenêtre visitée avant (`-1`) ou après (`1`) : Alt+← / Alt+→, boutons
+    /// Précédent / Suivant.
+    fn go(&mut self, step: isize) {
+        if let Some(focus) = self.history_step(step) {
+            self.navigating = true;
+            self.selected = focus;
         }
     }
 
@@ -669,23 +700,23 @@ impl App {
                     ui.ctx().send_viewport_cmd(ViewportCommand::Close);
                 }
             });
-            ui.menu_button(tr!("Serveurs", "Servers"), |ui| {
+            sticky_menu(ui, tr!("Serveurs", "Servers"), |ui| {
                 for net in &st.config.networks {
-                    if ui.button(&net.name).clicked() {
+                    if picked(ui.button(&net.name), ui) {
                         self.send(Command::ConnectNetwork(net.name.clone()));
                     }
                 }
                 if !st.config.networks.is_empty() {
                     ui.separator();
                 }
-                if ui.button(tr!("Autre serveur…", "Other server…")).clicked() {
+                if closing(ui.button(tr!("Autre serveur…", "Other server…")), ui) {
                     self.quick_connect = Some(ServerAddr::new("", 6697, true));
                 }
-                if ui.button(tr!("Gérer les serveurs…", "Manage servers…")).clicked() {
+                if closing(ui.button(tr!("Gérer les serveurs…", "Manage servers…")), ui) {
                     self.options = Some(Options::new(&st.config, Tab::Servers));
                 }
             });
-            ui.menu_button(tr!("Favoris", "Favorites"), |ui| {
+            sticky_menu(ui, tr!("Favoris", "Favorites"), |ui| {
                 let current = match &self.selected {
                     Focus::Buffer(id, key) => st
                         .server(*id)
@@ -694,10 +725,10 @@ impl App {
                 };
                 if let Some((server, buffer)) = current {
                     let name = &buffer.name;
-                    if ui
-                        .button(tr!("Ajouter {name} aux favoris", "Add {name} to favorites"))
-                        .clicked()
-                    {
+                    if closing(
+                        ui.button(tr!("Ajouter {name} aux favoris", "Add {name} to favorites")),
+                        ui,
+                    ) {
                         let favorite = new_favorite(server, &buffer.name);
                         if let Err(e) = add_favorite(st, favorite) {
                             self.error = Some(tr!("Enregistrement impossible : {e}", "Could not save: {e}"));
@@ -711,14 +742,14 @@ impl App {
                     } else {
                         format!("{} — {}", fav.channel, fav.network)
                     };
-                    if ui.button(label).clicked() {
+                    if picked(ui.button(label), ui) {
                         self.send(Command::JoinFavorite(i));
                     }
                 }
                 if !st.config.favorites.is_empty() {
                     ui.separator();
                 }
-                if ui.button(tr!("Organiser…", "Organize…")).clicked() {
+                if closing(ui.button(tr!("Organiser…", "Organize…")), ui) {
                     self.options = Some(Options::new(&st.config, Tab::Favorites));
                 }
             });
@@ -727,7 +758,12 @@ impl App {
                     self.selected = Focus::Transfers;
                 }
                 self.detach_button(ui, &self.selected.clone());
-                if ui.button(tr!("Fermer", "Close")).clicked() {
+                // La fenêtre des transferts ne se ferme pas.
+                let closable = matches!(self.selected, Focus::Buffer(..));
+                if ui
+                    .add_enabled(closable, egui::Button::new(tr!("Fermer", "Close")))
+                    .clicked()
+                {
                     self.close(st, &self.selected.clone());
                 }
             });
@@ -740,6 +776,24 @@ impl App {
                 }
                 ui.label(format!("{APP_NAME} {}", env!("CARGO_PKG_VERSION")));
             });
+            ui.separator();
+            // Flèches de Hack agrandies à la taille de celles de la police emoji d'egui (non intégrée
+            // ici) : à taille égale, ces dernières sont 1,2 fois plus hautes.
+            let size = egui::TextStyle::Button.resolve(ui.style()).size * 1.2;
+            let arrow = |symbol| fonts::symbol(symbol).size(size);
+            let previous = egui::Button::new((arrow(fonts::SYMBOL_PREVIOUS), tr!("Précédent", "Previous")));
+            let next = egui::Button::new((tr!("Suivant", "Next"), arrow(fonts::SYMBOL_NEXT)));
+            for (step, button, shortcut) in [(-1, previous, "Alt+←"), (1, next, "Alt+→")] {
+                let enabled = self.history_target(step).is_some();
+                if ui
+                    .add_enabled(enabled, button)
+                    .on_hover_text(shortcut)
+                    .on_disabled_hover_text(shortcut)
+                    .clicked()
+                {
+                    self.go(step);
+                }
+            }
         });
     }
 
@@ -761,11 +815,13 @@ impl App {
     }
 
     /// Ferme une fenêtre (celle d'un serveur avec ses canaux) ; si c'est celle affichée, la
-    /// précédente dans l'arborescence prend sa place (la suivante s'il n'y en a pas avant).
+    /// précédente dans l'arborescence prend sa place (la suivante s'il n'y en a pas avant). La
+    /// fenêtre des transferts ne se ferme pas.
     fn close(&mut self, st: &State, focus: &Focus) {
-        if let Focus::Buffer(id, key) = focus
-            && *focus == self.selected
-        {
+        let Focus::Buffer(id, key) = focus else {
+            return;
+        };
+        if *focus == self.selected {
             let closed =
                 |f: &Focus| f == focus || key.is_empty() && matches!(f, Focus::Buffer(other, _) if other == id);
             let list = Self::windows(st);
@@ -777,10 +833,7 @@ impl App {
                 }
             }
         }
-        match focus {
-            Focus::Buffer(id, key) => self.send(Command::CloseBuffer(*id, key.clone())),
-            Focus::Transfers => self.detached.retain(|(d, _)| d != focus),
-        }
+        self.send(Command::CloseBuffer(*id, key.clone()));
     }
 
     fn tree(&mut self, ui: &mut egui::Ui, st: &mut State, pal: &Palette) {
@@ -873,22 +926,14 @@ impl App {
                 }
             }
             ui.separator();
-            let active = st.transfers.iter().filter(|t| !t.status.finished()).count();
-            let waiting = st.queue.iter().filter(|q| !q.status.finished()).count();
-            let mut label = tr!("Transferts", "Transfers");
-            if active + waiting > 0 {
-                label = tr!(
-                    "Transferts ({active} en cours, {waiting} en file)",
-                    "Transfers ({active} active, {waiting} queued)"
-                );
-            }
-            let response = ui.selectable_label(self.selected == Focus::Transfers, label);
+            let response = ui.selectable_label(self.selected == Focus::Transfers, tr!("Transferts", "Transfers"));
             if response.clicked() {
                 clicked = Some(Focus::Transfers);
             }
             response.context_menu(|ui| {
                 self.detach_button(ui, &Focus::Transfers);
             });
+            transfers::summary(ui, st, &mut self.transfers);
             if let Some(focus) = clicked {
                 self.selected = focus;
             }
@@ -1687,6 +1732,7 @@ fn add_favorite(st: &mut State, favorite: Favorite) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::sync::atomic::AtomicU64;
     use std::time::Instant;
 
@@ -1927,7 +1973,8 @@ mod tests {
         assert!(!run(&mut app, alt_f4(), true));
     }
 
-    /// Alt+← / Alt+→ : fenêtres visitées ; une fenêtre fermée quitte l'historique.
+    /// Alt+← / Alt+→, boutons Précédent / Suivant : fenêtres visitées ; une fenêtre fermée quitte
+    /// l'historique.
     #[test]
     fn window_history() {
         let ctx = egui::Context::default();
@@ -1957,9 +2004,65 @@ mod tests {
         app.prune_history(&st);
         assert_eq!(app.history, [b.clone(), transfers]);
         assert_eq!(app.history_pos, 0);
-        assert_eq!(app.history_step(1), Some(Focus::Transfers));
-        app.selected = Focus::Transfers;
-        assert_eq!(app.history_step(-1), Some(b));
+        // Boutons Précédent / Suivant : grisés au bout de l'historique.
+        app.go(1);
+        assert_eq!(app.selected, Focus::Transfers);
+        assert_eq!(app.history_target(1), None);
+        app.go(-1);
+        assert_eq!(app.selected, b);
+        assert_eq!(app.history_target(-1), None);
+    }
+
+    /// Menus Serveurs et Favoris : une entrée choisie au clic molette laisse le menu ouvert, au
+    /// clic gauche le ferme.
+    #[test]
+    fn sticky_menu_clicks() {
+        let ctx = egui::Context::default();
+        let (title, entry, picks) = (Cell::new(egui::Pos2::ZERO), Cell::new(egui::Pos2::ZERO), Cell::new(0));
+        let run = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| {
+                egui::MenuBar::new().ui(ui, |ui| {
+                    title.set(ui.cursor().min + vec2(5.0, 5.0));
+                    sticky_menu(ui, "Menu".into(), |ui| {
+                        let response = ui.button("Entrée");
+                        entry.set(response.rect.center());
+                        picks.set(picks.get() + usize::from(picked(response, ui)));
+                    });
+                });
+            })
+            .textures_delta
+            .clear();
+            egui::Popup::is_any_open(&ctx)
+        };
+        let click = |pos, button| {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button,
+                    pressed: true,
+                    modifiers: Modifiers::NONE,
+                },
+                egui::Event::PointerButton {
+                    pos,
+                    button,
+                    pressed: false,
+                    modifiers: Modifiers::NONE,
+                },
+            ]
+        };
+        run(Vec::new());
+        assert!(run(click(title.get(), egui::PointerButton::Primary)));
+        run(Vec::new());
+        assert!(run(click(entry.get(), egui::PointerButton::Middle)));
+        assert!(run(Vec::new()));
+        run(click(entry.get(), egui::PointerButton::Primary));
+        assert!(!run(Vec::new()));
+        assert_eq!(picks.get(), 2);
     }
 
     /// Fermeture de la fenêtre affichée : la précédente dans l'arborescence prend sa place, en
@@ -1988,6 +2091,12 @@ mod tests {
         app.selected = focus(7, "");
         app.close(&st, &focus(7, ""));
         assert_eq!(app.selected, focus(8, ""));
+        // Fenêtre des transferts : ne se ferme pas, même ouverte à part.
+        app.selected = Focus::Transfers;
+        app.detached.push((Focus::Transfers, viewport_id(&Focus::Transfers)));
+        app.close(&st, &Focus::Transfers);
+        assert_eq!(app.selected, Focus::Transfers);
+        assert_eq!(app.detached.len(), 1);
     }
 
     /// Toute l'interface, sans fenêtre : fenêtres, onglets d'options, transferts, fenêtre détachée.

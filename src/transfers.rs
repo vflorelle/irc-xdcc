@@ -60,8 +60,55 @@ fn duration(secs: f64) -> String {
     }
 }
 
-pub fn ui(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds, core: &UnboundedSender<CoreMsg>) {
+/// Aperçu sous l'entrée des transferts dans l'arborescence, toujours affichée : nombre de
+/// transferts en cours et en file, puis progression d'ensemble des réceptions (taille reçue et
+/// totale, débit, temps restant), sur des lignes courtes pour tenir dans sa largeur. Les débits
+/// des transferts retirés de la liste y sont oubliés.
+pub fn summary(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds) {
     speeds.0.retain(|id, _| st.transfers.iter().any(|t| t.id == *id));
+    let active = st.transfers.iter().filter(|t| !t.status.finished()).count();
+    let waiting = st.queue.iter().filter(|q| !q.status.finished()).count();
+    if active + waiting == 0 {
+        return;
+    }
+    let receiving: Vec<&Transfer> = st
+        .transfers
+        .iter()
+        .filter(|t| t.status == TransferStatus::Receiving)
+        .collect();
+    // Décalé comme les canaux sous leur serveur.
+    ui.horizontal(|ui| {
+        ui.add_space(14.0);
+        ui.vertical(|ui| {
+            ui.label(tr!(
+                "{active} en cours, {waiting} en file",
+                "{active} active, {waiting} queued"
+            ));
+            if receiving.is_empty() {
+                return;
+            }
+            let rate: f64 = receiving.iter().map(|t| speeds.rate(t)).sum();
+            // Taille connue seulement : sans elle, ni taille totale, ni proportion, ni temps restant.
+            let (position, size) = receiving
+                .iter()
+                .filter_map(|t| Some((t.position.load(Ordering::Relaxed), t.offer.size?)))
+                .fold((0, 0), |(p, s), (position, size)| (p + position, s + size));
+            let fraction = if size > 0 { position as f32 / size as f32 } else { 0.0 };
+            let mut bar = ProgressBar::new(fraction);
+            if size > 0 {
+                bar = bar.text(format!("{} / {}", human_size(position), human_size(size)));
+            }
+            ui.add(bar);
+            let mut text = format!("{}/s", human_size(rate as u64));
+            if rate > 0.0 && size > position {
+                text = format!("{text} — {}", duration((size - position) as f64 / rate));
+            }
+            ui.label(text);
+        });
+    });
+}
+
+pub fn ui(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds, core: &UnboundedSender<CoreMsg>) {
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
             let finished =

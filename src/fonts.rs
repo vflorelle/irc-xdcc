@@ -13,20 +13,26 @@ use crate::config::{Display, FontVariant};
 const STANDARD: &[u8] = include_bytes!("../fonts/FSEX302.ttf");
 const ALT: &[u8] = include_bytes!("../fonts/FSEX302-alt.ttf");
 
-/// Symboles des petits boutons, présents dans les polices intégrées (Fixedsys, Hack) : la police
-/// proportionnelle d'egui n'a pas les trois premiers, ils s'afficheraient en carré.
+/// Symboles des boutons, présents dans les polices intégrées (Fixedsys, Hack) : la police
+/// proportionnelle d'egui n'a pas les quatre premiers, ils s'afficheraient en carré ou en emoji.
 pub const SYMBOL_UP: &str = "▲";
 pub const SYMBOL_DOWN: &str = "▼";
 pub const SYMBOL_PLAY: &str = "▶";
+pub const SYMBOL_PREVIOUS: &str = "◀";
+pub const SYMBOL_NEXT: &str = SYMBOL_PLAY;
 pub const SYMBOL_REMOVE: &str = "×";
 
 /// Famille réservée aux symboles, indépendante de la police choisie pour le texte.
 const SYMBOLS: &str = "symboles";
 
+/// Symbole dans sa famille de police, à placer dans un bouton (avec du texte ou seul).
+pub fn symbol(symbol: &str) -> egui::RichText {
+    egui::RichText::new(symbol).family(FontFamily::Name(SYMBOLS.into()))
+}
+
 /// Petit bouton à symbole, avec sa bulle d'aide.
 pub fn symbol_button(ui: &mut egui::Ui, symbol: &str, hover: &str) -> bool {
-    let text = egui::RichText::new(symbol).family(FontFamily::Name(SYMBOLS.into()));
-    ui.small_button(text).on_hover_text(hover).clicked()
+    ui.small_button(self::symbol(symbol)).on_hover_text(hover).clicked()
 }
 
 /// Police du texte à chasse fixe (discussions, liste des pseudos, saisie) ; les polices d'egui
@@ -186,7 +192,7 @@ mod tests {
         ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
         let font = egui::FontId::new(14.0, FontFamily::Name(SYMBOLS.into()));
         ctx.fonts_mut(|f| {
-            for symbol in [SYMBOL_UP, SYMBOL_DOWN, SYMBOL_PLAY, SYMBOL_REMOVE] {
+            for symbol in [SYMBOL_UP, SYMBOL_DOWN, SYMBOL_PLAY, SYMBOL_PREVIOUS, SYMBOL_REMOVE] {
                 assert!(f.has_glyphs(&font, symbol), "{symbol}");
             }
         });

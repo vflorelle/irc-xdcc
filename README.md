@@ -50,23 +50,24 @@ Le numéro donné remplace celui de `Cargo.toml` dans les exécutables (menu *Ai
 complète à VERSION proposée dans les options) ; celui du dépôt ne sert qu'aux compilations
 locales. La version GitHub contient `irc-xdcc-windows-x86_64.exe`, `irc-xdcc-linux-x86_64`
 (à rendre exécutable : `chmod +x`) et leurs sommes de contrôle (`SHA256SUMS`) ; créée par la CI,
-elle a des notes tirées des commits. L'exécutable Linux ne demande que la glibc 2.17 (2012) : il démarre sur
-toutes les distributions actuelles, et même bien plus anciennes.
+elle a des notes tirées des commits. L'exécutable Linux ne demande que la glibc 2.17 (2012) : il
+démarre sur toutes les distributions actuelles, et même bien plus anciennes.
 
 ## Licence
 
 Au choix, [MIT](LICENSE-MIT) ou [Apache 2.0](LICENSE-APACHE), comme l'essentiel de l'écosystème
 Rust. Les polices intégrées gardent leur licence : Fixedsys Excelsior est dans le domaine
-public ; les polices d'egui (Hack, Ubuntu, Noto Emoji…) sont sous licences libres (OFL, Ubuntu
-Font Licence…).
+public ; celles d'egui (Hack, Ubuntu, et quelques icônes) sont sous licences libres (MIT,
+Bitstream Vera, Ubuntu Font Licence).
 
 ## Utilisation
 
 Au premier lancement, la fenêtre **Options** s'ouvre sur l'identité : choisir un pseudo.
 
 - **Se connecter** : menu *Serveurs* → un réseau, ou *Autre serveur…* ; ou `/server hôte:+6697`
-  (`+` = TLS ; `/server -m …` ouvre une nouvelle fenêtre de serveur). Un réseau, un serveur ou
-  un canal déjà ouvert n'est jamais rouvert en double : sa fenêtre est affichée (et reconnectée si
+  (`+` = TLS ; `/server -m …` ouvre une nouvelle fenêtre de serveur). Un clic molette sur un
+  réseau le connecte sans fermer le menu, pour en choisir d'autres. Un réseau, un serveur ou un
+  canal déjà ouvert n'est jamais rouvert en double : sa fenêtre est affichée (et reconnectée si
   besoin).
 - **Fenêtres** : arborescence à gauche (serveurs, canaux, conversations privées, transferts),
   colorée selon ce qui n'a pas été lu, comme dans mIRC : bleu pour de nouvelles lignes sans
@@ -85,12 +86,13 @@ Au premier lancement, la fenêtre **Options** s'ouvre sur l'identité : choisir 
   au premier plan). Un clic dans l'arborescence, comme les raccourcis qui suivent, affiche la
   fenêtre dans la fenêtre principale, même si elle est aussi ouverte à part.
   `Ctrl+Page suivante` / `Ctrl+Page précédente` ou `Ctrl+Tab` / `Ctrl+Shift+Tab` :
-  fenêtre suivante / précédente dans l'arborescence ; `Alt+←` / `Alt+→` : fenêtre visitée
-  avant / après, comme dans un navigateur (une fenêtre fermée quitte cet historique). `Ctrl+W` : fermer la
-  fenêtre affichée (celle d'un serveur le déconnecte, ferme ses
-  canaux et annule ses transferts) ; la précédente dans l'arborescence est alors affichée. Dans
-  une fenêtre séparée, `Ctrl+W` ferme seulement cette fenêtre : le canal reste ouvert dans
-  l'arborescence.
+  fenêtre suivante / précédente dans l'arborescence ; `Alt+←` / `Alt+→`, ou les boutons
+  *Précédent* / *Suivant* de la barre de menus : fenêtre visitée avant / après, comme dans un
+  navigateur (une fenêtre fermée quitte cet historique). `Ctrl+W` ou *Fenêtre* → *Fermer* :
+  fermer la fenêtre affichée (celle d'un serveur le déconnecte, ferme ses canaux et annule ses
+  transferts ; celle des transferts ne se ferme pas) ; la précédente dans l'arborescence est
+  alors affichée. Dans une fenêtre séparée, `Ctrl+W` ferme seulement cette fenêtre : le canal
+  reste ouvert dans l'arborescence.
 - **Boîtes de dialogue** : `F1` ouvre l'aide, `Alt+O` les options ; `Échap` ou `Alt+F4` ferment
   celle du dessus (aide, options, autre serveur, erreur) : `Alt+F4` ne quitte le logiciel
   qu'une fois toutes fermées.
@@ -160,7 +162,7 @@ Au premier lancement, la fenêtre **Options** s'ouvre sur l'identité : choisir 
 | Affichage | **langue** (automatique : celle du système, français ou anglais, et l'anglais pour toute autre langue ; English (United States) ; Français (France)), police (Fixedsys Excelsior standard ou ALT, ou un fichier `.ttf`/`.otf`, avec raccourcis vers Consolas, Lucida Console… sous Windows), taille, thème clair (couleurs de mIRC) ou sombre, horodatage, arrivées/départs, couleurs du texte, historique |
 
 Menu *Favoris* : ajouter le canal affiché, rejoindre un favori (en se connectant à son serveur
-si besoin). Les favoris « auto » sont rejoints à chaque connexion à leur réseau / serveur, après
+si besoin ; au clic molette, le menu reste ouvert pour en rejoindre d'autres). Les favoris « auto » sont rejoints à chaque connexion à leur réseau / serveur, après
 le perform et le délai choisi : cliquer sur un favori d'un réseau pas encore connecté ouvre donc
 aussi les favoris « auto » de ce réseau. Si certains n'ont pas pu être rejoints (canal réservé
 aux pseudos identifiés, plein…), demander de nouveau ce serveur (menu *Serveurs*, *Autre
@@ -235,7 +237,10 @@ l'exécutable est utilisé à la place.
   (progression, débit, temps restant, durée du téléchargement ; ouvrir le fichier reçu avec le
   logiciel associé, ou l'afficher dans son dossier) ; boutons
   *Retirer les terminés* et *Ouvrir le dossier de téléchargement*. Sous Windows, un onglet de
-  l'Explorateur déjà ouvert sur le dossier est réactivé au lieu d'en ouvrir un autre.
+  l'Explorateur déjà ouvert sur le dossier est réactivé au lieu d'en ouvrir un autre. Dans
+  l'arborescence, sous *Transferts* : le nombre de transferts en cours et en file, puis une
+  barre de progression d'ensemble des réceptions (taille reçue / totale), avec le débit et le
+  temps restant.
 
 ## Police
 
