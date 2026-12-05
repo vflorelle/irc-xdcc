@@ -28,6 +28,9 @@ confidence-threshold = 0.8
 [advisories]
 # Failles connues (base RustSec, téléchargée à chaque vérification).
 yanked = "deny"
+# Crates plus maintenues : signalées seulement parmi les dépendances directes (défaut de
+# cargo-deny depuis la 0.22, fixé ici pour les versions précédentes).
+unmaintained = "workspace"
 
 [bans]
 multiple-versions = "allow"

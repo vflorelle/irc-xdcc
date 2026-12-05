@@ -35,7 +35,8 @@ invisible, pas d'ouverture en double) et un passage de toute l'interface sans fe
 
 `cargo deny check` (avec [cargo-deny](https://github.com/EmbarkStudios/cargo-deny), réglé par
 `deny.toml`) vérifie les dépendances : licences compatibles, failles connues (base RustSec),
-provenance (crates.io uniquement).
+provenance (crates.io uniquement). Les crates plus maintenues ne sont signalées que parmi les
+dépendances directes.
 
 ## Intégration continue et versions
 
