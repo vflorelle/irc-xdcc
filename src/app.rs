@@ -217,7 +217,10 @@ pub struct App {
     error: Option<String>,
     /// Favori ajouté depuis un menu contextuel (appliqué après le parcours des serveurs).
     favorite_to_add: Option<Favorite>,
+    /// Pseudo sélectionné (clic) dans la liste d'un canal.
+    selected_nick: Option<(Focus, String)>,
     transfers: transfers::Speeds,
+    taskbar: crate::taskbar::Taskbar,
     _runtime: tokio::runtime::Runtime,
 }
 
@@ -261,7 +264,9 @@ impl App {
             title: String::new(),
             error,
             favorite_to_add: None,
+            selected_nick: None,
             transfers: Default::default(),
+            taskbar: Default::default(),
             _runtime: runtime,
         }
     }
@@ -429,7 +434,7 @@ fn window_title(st: &State, focus: &Focus) -> String {
 }
 
 impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let state = self.state.clone();
         let mut st = lock(&state);
@@ -545,6 +550,7 @@ impl eframe::App for App {
             Focus::Buffer(id, key) => Some((*id, key.clone())),
             Focus::Transfers => None,
         };
+        self.taskbar.set(frame, transfers::progress(&st));
         // Progression des transferts en cours.
         if st.transfers.iter().any(|t| !t.status.finished()) {
             ctx.request_repaint_after(Duration::from_millis(500));
@@ -631,18 +637,33 @@ impl App {
     }
 
     /// Raccourcis de fenêtre : suivante / précédente dans l'arborescence (Ctrl+Page, Ctrl+Tab),
-    /// visitée avant / après (Alt+← / Alt+→), fermeture (Ctrl+W).
+    /// visitée avant / après (Alt+← / Alt+→), fermeture (Ctrl+W) ; transferts : fenêtre (Ctrl+J),
+    /// retrait des terminés (Ctrl+Maj+X), dossier de téléchargement (Ctrl+Maj+D), des
+    /// combinaisons libres dans la saisie (Suppr et Ctrl+O y servent déjà). Pas de Maj+Suppr :
+    /// sous Windows, la bibliothèque des fenêtres en fait « couper » avant de transmettre la touche.
     fn switch_keys(&mut self, ctx: &egui::Context, st: &State) {
-        let (next, previous, back, forward, close) = ctx.input_mut(|i| {
+        let (next, previous, back, forward, transfers, close, clear, folder) = ctx.input_mut(|i| {
             (
                 consume_exact(i, Modifiers::CTRL, Key::PageDown) || consume_exact(i, Modifiers::CTRL, Key::Tab),
                 consume_exact(i, Modifiers::CTRL, Key::PageUp)
                     || consume_exact(i, Modifiers::CTRL | Modifiers::SHIFT, Key::Tab),
                 consume_exact(i, Modifiers::ALT, Key::ArrowLeft),
                 consume_exact(i, Modifiers::ALT, Key::ArrowRight),
+                consume_exact(i, Modifiers::CTRL, Key::J),
                 consume_exact(i, Modifiers::CTRL, Key::W),
+                consume_exact(i, Modifiers::CTRL | Modifiers::SHIFT, Key::X),
+                consume_exact(i, Modifiers::CTRL | Modifiers::SHIFT, Key::D),
             )
         });
+        if transfers {
+            self.selected = Focus::Transfers;
+        }
+        if clear {
+            self.send(Command::ClearFinished);
+        }
+        if folder {
+            transfers::open_download_dir(st);
+        }
         if back || forward {
             self.go(if back { -1 } else { 1 });
         }
@@ -769,7 +790,10 @@ impl App {
                 }
             });
             ui.menu_button(tr!("Fenêtre", "Window"), |ui| {
-                if ui.button(tr!("Transferts", "Transfers")).clicked() {
+                if ui
+                    .add(egui::Button::new(tr!("Transferts", "Transfers")).shortcut_text("Ctrl+J"))
+                    .clicked()
+                {
                     self.selected = Focus::Transfers;
                 }
                 self.detach_button(ui, &self.selected.clone());
@@ -1221,16 +1245,42 @@ impl App {
             text,
         };
         let mut commands = Vec::new();
+        let focus = Focus::Buffer(server, buffer.key.clone());
+        let mut clicked = None;
+        // Lignes jointives, comme une liste : le fond de survol ou de sélection les couvre.
+        ui.spacing_mut().item_spacing.y = 0.0;
         ScrollArea::vertical()
             .auto_shrink(false)
             .show_rows(ui, row_height, buffer.users.len(), |ui, range| {
                 for user in &buffer.users[range] {
-                    let prefix = user.prefixes.chars().next().unwrap_or(' ');
-                    let text = RichText::new(format!("{prefix}{}", user.nick))
-                        .font(font.clone())
-                        .color(pal.text);
-                    let response = ui.add(Label::new(text).selectable(false).sense(Sense::click()));
                     let nick = &user.nick;
+                    // Une ligne par pseudo, sur toute la largeur ; un pseudo trop long est coupé.
+                    let (rect, response) =
+                        ui.allocate_exact_size(vec2(ui.available_width(), row_height), Sense::click());
+                    let selected = self
+                        .selected_nick
+                        .as_ref()
+                        .is_some_and(|(f, n)| *f == focus && n == nick);
+                    let visuals = ui.visuals();
+                    let (fill, color) = if selected {
+                        (visuals.selection.bg_fill, visuals.selection.stroke.color)
+                    } else if response.hovered() {
+                        (visuals.widgets.hovered.weak_bg_fill, pal.text)
+                    } else {
+                        (Color32::TRANSPARENT, pal.text)
+                    };
+                    let prefix = user.prefixes.chars().next().unwrap_or(' ');
+                    let galley = ui
+                        .painter()
+                        .layout_no_wrap(format!("{prefix}{nick}"), font.clone(), color);
+                    let cut = galley.size().x > rect.width();
+                    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+                    painter.rect_filled(rect, 0.0, fill);
+                    painter.galley(rect.left_top(), galley, color);
+                    if response.clicked() || response.secondary_clicked() {
+                        clicked = Some(nick.clone());
+                    }
+                    let response = if cut { response.on_hover_text(nick) } else { response };
                     if response.double_clicked() {
                         commands.push(command(format!("/query {nick}")));
                     }
@@ -1257,6 +1307,9 @@ impl App {
                     });
                 }
             });
+        if let Some(nick) = clicked {
+            self.selected_nick = Some((focus, nick));
+        }
         for command in commands {
             self.send(command);
         }
@@ -1571,7 +1624,7 @@ fn scroll_keys(input: &mut egui::InputState, typing: bool) -> Option<Scroll> {
 }
 
 /// Consomme un raccourci seulement s'il est pressé avec exactement ces touches de modification :
-/// egui ignore sinon Shift et Alt en plus, et Ctrl+Shift+Fin (sélection jusqu'à la fin) serait
+/// egui ignore sinon Maj et Alt en plus, et Ctrl+Maj+Fin (sélection jusqu'à la fin) serait
 /// pris pour Ctrl+Fin.
 fn consume_exact(input: &mut egui::InputState, modifiers: Modifiers, key: Key) -> bool {
     let exact = input.events.iter().any(|event| {
@@ -1826,7 +1879,7 @@ mod tests {
         assert_eq!(press(Key::L, Modifiers::CTRL, true), Some(Scroll::Marker));
         // Texte en cours de saisie : Ctrl+Début / Ctrl+Fin y déplacent le curseur.
         assert_eq!(press(Key::End, Modifiers::CTRL, true), None);
-        // Sélection (Shift), changement de fenêtre (Ctrl+Page), saisie (↑, Début) : pas de défilement.
+        // Sélection (Maj), changement de fenêtre (Ctrl+Page), saisie (↑, Début) : pas de défilement.
         assert_eq!(press(Key::End, ctrl_shift, false), None);
         assert_eq!(press(Key::PageUp, Modifiers::SHIFT, false), None);
         assert_eq!(press(Key::PageUp, Modifiers::CTRL, false), None);
@@ -1834,7 +1887,7 @@ mod tests {
         assert_eq!(press(Key::Home, Modifiers::NONE, false), None);
     }
 
-    /// Ctrl+Tab / Ctrl+Page suivante, Ctrl+Shift+Tab / Ctrl+Page précédente : fenêtre suivante /
+    /// Ctrl+Tab / Ctrl+Page suivante, Ctrl+Maj+Tab / Ctrl+Page précédente : fenêtre suivante /
     /// précédente dans l'arborescence, celles ouvertes à part comprises.
     #[test]
     fn window_shortcuts() {
@@ -1880,6 +1933,29 @@ mod tests {
         app.selected = test;
         assert_eq!(press(&mut app, Key::Tab, Modifiers::CTRL), a);
         assert_eq!(press(&mut app, Key::Tab, Modifiers::CTRL), b);
+        // Ctrl+J : transferts.
+        assert_eq!(press(&mut app, Key::J, Modifiers::CTRL), Focus::Transfers);
+        // Ctrl+Maj+X, depuis n'importe quelle fenêtre : un pack terminé est retiré de la file.
+        app.selected = a;
+        lock(&app.state).queue.push(QueueItem {
+            id: 1,
+            server: 7,
+            bot: "Bot".into(),
+            pack: "#1".into(),
+            status: QueueStatus::Done,
+            since: Instant::now(),
+            retry_at: None,
+            attempts: 0,
+            asked: true,
+            filename: String::new(),
+            window: "#a".into(),
+        });
+        press(&mut app, Key::X, Modifiers::CTRL | Modifiers::SHIFT);
+        let start = Instant::now();
+        while !lock(&app.state).queue.is_empty() {
+            assert!(start.elapsed() < Duration::from_secs(5), "file non vidée");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// Conversation privée renommée (le correspondant change de pseudo) : elle reste affichée et
@@ -2209,6 +2285,12 @@ mod tests {
                 });
             }
         }
+        // Barre des tâches : 4 réceptions comptées sur 5 (sans l'échouée), 40 octets sur 100 chacune,
+        // tant que l'une est en cours de réception.
+        assert_eq!(transfers::progress(&lock(&app.state)), Some(0.4));
+        lock(&app.state).transfers[2].status = TransferStatus::Done;
+        assert_eq!(transfers::progress(&lock(&app.state)), None);
+        lock(&app.state).transfers[2].status = TransferStatus::Receiving;
         let mut run = |app: &mut App| {
             for _ in 0..2 {
                 let mut output = ctx.run_ui(egui::RawInput::default(), |ui| eframe::App::ui(app, ui, &mut frame));

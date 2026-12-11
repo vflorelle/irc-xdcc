@@ -22,6 +22,7 @@ mod options;
 mod scenario;
 mod sound;
 mod state;
+mod taskbar;
 mod transfers;
 mod upnp;
 

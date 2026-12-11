@@ -38,7 +38,7 @@ egui_system_font_provider = "0.37"
 
 # Sons : fichiers audio (MCI) et sons du système
 [target.'cfg(windows)'.dependencies]
-# Sons (PlaySound, MCI) et Explorateur (onglet déjà ouvert sur le dossier)
+# Sons (PlaySound, MCI), Explorateur (onglet déjà ouvert sur le dossier) et barre des tâches
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Media_Audio",
@@ -51,6 +51,8 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# Fenêtre du programme, pour sa barre de progression dans la barre des tâches (déjà utilisé par eframe)
+raw-window-handle = "0.6"
 
 [profile.release]
 opt-level = 3

@@ -60,45 +60,92 @@ fn duration(secs: f64) -> String {
     }
 }
 
-/// Aperçu sous l'entrée des transferts dans l'arborescence, toujours affichée : nombre de
-/// transferts en cours et en file, puis progression d'ensemble des réceptions (taille reçue et
-/// totale, débit, temps restant), sur des lignes courtes pour tenir dans sa largeur. Les débits
-/// des transferts retirés de la liste y sont oubliés.
+/// Taille reçue et totale des réceptions de la liste, sauf celles échouées ou annulées, dont la
+/// taille est connue (sans elle, ni total ni proportion).
+fn received(st: &State) -> (u64, u64) {
+    st.transfers
+        .iter()
+        .filter(|t| !matches!(t.status, TransferStatus::Failed(_) | TransferStatus::Cancelled))
+        .filter_map(|t| Some((t.position.load(Ordering::Relaxed), t.offer.size?)))
+        .fold((0, 0), |(p, s), (position, size)| (p + position, s + size))
+}
+
+/// Progression d'ensemble (0 à 1) pendant qu'au moins une réception est en cours : barre de la
+/// barre des tâches.
+pub fn progress(st: &State) -> Option<f32> {
+    let (position, size) = received(st);
+    let receiving = st.transfers.iter().any(|t| t.status == TransferStatus::Receiving);
+    (receiving && size > 0).then(|| position as f32 / size as f32)
+}
+
+/// Aperçu sous l'entrée des transferts dans l'arborescence, toujours affichée, tant que la
+/// fenêtre des transferts n'est pas vide : nombre de transferts en cours, en file et terminés,
+/// progression d'ensemble (taille reçue et totale), puis débit et temps restant pendant une
+/// réception ; sur des lignes courtes pour tenir dans sa largeur. Les débits des transferts
+/// retirés de la liste y sont oubliés.
 pub fn summary(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds) {
     speeds.0.retain(|id, _| st.transfers.iter().any(|t| t.id == *id));
-    let active = st.transfers.iter().filter(|t| !t.status.finished()).count();
-    let waiting = st.queue.iter().filter(|q| !q.status.finished()).count();
-    if active + waiting == 0 {
+    if st.transfers.is_empty() && st.queue.is_empty() {
         return;
     }
+    let active = st.transfers.iter().filter(|t| !t.status.finished()).count();
+    // Pack en cours de réception : compté parmi les transferts.
+    let waiting = st
+        .queue
+        .iter()
+        .filter(|q| !q.status.finished() && !matches!(q.status, QueueStatus::Transferring(_)))
+        .count();
+    // Pack terminé : compté une fois, par sa réception s'il en a une.
+    let finished = st.transfers.iter().filter(|t| t.status.finished()).count()
+        + st.queue
+            .iter()
+            .filter(|q| q.status.finished() && !st.transfers.iter().any(|t| t.queue_item == Some(q.id)))
+            .count();
     let receiving: Vec<&Transfer> = st
         .transfers
         .iter()
         .filter(|t| t.status == TransferStatus::Receiving)
         .collect();
+    let (position, size) = received(st);
     // Décalé comme les canaux sous leur serveur.
     ui.horizontal(|ui| {
         ui.add_space(14.0);
         ui.vertical(|ui| {
-            ui.label(tr!(
-                "{active} en cours, {waiting} en file",
-                "{active} active, {waiting} queued"
-            ));
+            // Un nombre par étiquette : le passage à la ligne ne les sépare pas de leur mot.
+            let s = if finished > 1 { "s" } else { "" };
+            let parts: Vec<String> = [
+                (active, tr!("{active} en cours", "{active} active")),
+                (waiting, tr!("{waiting} en file", "{waiting} queued")),
+                (finished, tr!("{finished} terminé{s}", "{finished} finished")),
+            ]
+            .into_iter()
+            .filter(|(count, _)| *count > 0)
+            .map(|(_, text)| text)
+            .collect();
+            ui.scope(|ui| {
+                // Rangée à la hauteur du texte (et non des boutons), pour le même écart au-dessus de
+                // la barre qu'en dessous ; réglé avant la rangée, qui en tient compte à sa création.
+                ui.spacing_mut().interact_size.y = 0.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for (i, part) in parts.iter().enumerate() {
+                        let comma = if i + 1 < parts.len() { "," } else { "" };
+                        ui.label(format!("{part}{comma}"));
+                    }
+                });
+            });
+            if size > 0 {
+                let bar = ProgressBar::new(position as f32 / size as f32).text(format!(
+                    "{} / {}",
+                    human_size(position),
+                    human_size(size)
+                ));
+                ui.add(bar);
+            }
             if receiving.is_empty() {
                 return;
             }
             let rate: f64 = receiving.iter().map(|t| speeds.rate(t)).sum();
-            // Taille connue seulement : sans elle, ni taille totale, ni proportion, ni temps restant.
-            let (position, size) = receiving
-                .iter()
-                .filter_map(|t| Some((t.position.load(Ordering::Relaxed), t.offer.size?)))
-                .fold((0, 0), |(p, s), (position, size)| (p + position, s + size));
-            let fraction = if size > 0 { position as f32 / size as f32 } else { 0.0 };
-            let mut bar = ProgressBar::new(fraction);
-            if size > 0 {
-                bar = bar.text(format!("{} / {}", human_size(position), human_size(size)));
-            }
-            ui.add(bar);
             let mut text = format!("{}/s", human_size(rate as u64));
             if rate > 0.0 && size > position {
                 text = format!("{text} — {}", duration((size - position) as f64 / rate));
@@ -108,16 +155,23 @@ pub fn summary(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds) {
     });
 }
 
+/// Ouvre le dossier de téléchargement (bouton de la fenêtre des transferts, Ctrl+Maj+D), créé s'il
+/// n'existe pas encore (aucun téléchargement).
+pub fn open_download_dir(st: &State) {
+    let dir = &st.config.dcc.download_dir;
+    let _ = std::fs::create_dir_all(dir);
+    open_dir(dir);
+}
+
 pub fn ui(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds, core: &UnboundedSender<CoreMsg>) {
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.horizontal(|ui| {
             let finished =
                 st.queue.iter().any(|q| q.status.finished()) || st.transfers.iter().any(|t| t.status.finished());
+            let clear = egui::Button::new(tr!("Retirer les terminés", "Remove finished"))
+                .shortcut_text(tr!("Ctrl+Maj+X", "Ctrl+Shift+X"));
             if ui
-                .add_enabled(
-                    finished,
-                    egui::Button::new(tr!("Retirer les terminés", "Remove finished")),
-                )
+                .add_enabled(finished, clear)
                 .on_hover_text(tr!(
                     "Packs et réceptions terminés, échoués ou annulés",
                     "Packs and receives that are done, failed or cancelled"
@@ -126,15 +180,14 @@ pub fn ui(ui: &mut egui::Ui, st: &State, speeds: &mut Speeds, core: &UnboundedSe
             {
                 send(core, Command::ClearFinished);
             }
-            let dir = &st.config.dcc.download_dir;
+            let open = egui::Button::new(tr!("Ouvrir le dossier de téléchargement", "Open download folder"))
+                .shortcut_text(tr!("Ctrl+Maj+D", "Ctrl+Shift+D"));
             if ui
-                .button(tr!("Ouvrir le dossier de téléchargement", "Open download folder"))
-                .on_hover_text(dir.display().to_string())
+                .add(open)
+                .on_hover_text(st.config.dcc.download_dir.display().to_string())
                 .clicked()
             {
-                // Pas encore de téléchargement : le dossier n'existe peut-être pas.
-                let _ = std::fs::create_dir_all(dir);
-                open_dir(dir);
+                open_download_dir(st);
             }
         });
         ui.add_space(8.0);

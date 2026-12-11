@@ -92,30 +92,32 @@ Au premier lancement, la fenêtre **Options** s'ouvre sur l'identité : choisir 
   autre écran ; une fois ouverte, l'action devient « Afficher la fenêtre séparée », qui la met
   au premier plan). Un clic dans l'arborescence, comme les raccourcis qui suivent, affiche la
   fenêtre dans la fenêtre principale, même si elle est aussi ouverte à part.
-  `Ctrl+Page suivante` / `Ctrl+Page précédente` ou `Ctrl+Tab` / `Ctrl+Shift+Tab` :
+  `Ctrl+Page suivante` / `Ctrl+Page précédente` ou `Ctrl+Tab` / `Ctrl+Maj+Tab` :
   fenêtre suivante / précédente dans l'arborescence ; `Alt+←` / `Alt+→`, ou les boutons
   *Précédent* / *Suivant* de la barre de menus : fenêtre visitée avant / après, comme dans un
-  navigateur (une fenêtre fermée quitte cet historique). `Ctrl+W` ou *Fenêtre* → *Fermer* :
-  fermer la fenêtre affichée (celle d'un serveur le déconnecte, ferme ses canaux et annule ses
-  transferts ; celle des transferts ne se ferme pas) ; la précédente dans l'arborescence est
-  alors affichée. Dans une fenêtre séparée, `Ctrl+W` ferme seulement cette fenêtre : le canal
-  reste ouvert dans l'arborescence.
+  navigateur (une fenêtre fermée quitte cet historique). `Ctrl+J` : fenêtre des transferts
+  (affichée dans la fenêtre principale, même si elle est aussi ouverte à part). `Ctrl+W` ou
+  *Fenêtre* → *Fermer* : fermer la fenêtre affichée (celle d'un serveur le déconnecte, ferme ses
+  canaux et annule ses transferts ; celle des transferts ne se ferme pas) ; la précédente dans
+  l'arborescence est alors affichée. Dans une fenêtre séparée, `Ctrl+W` ferme seulement cette
+  fenêtre : le canal reste ouvert dans l'arborescence.
 - **Boîtes de dialogue** : `F1` ouvre l'aide, `Alt+O` les options ; `Échap` ou `Alt+F4` ferment
   celle du dessus (aide, options, autre serveur, erreur) : `Alt+F4` ne quitte le logiciel
   qu'une fois toutes fermées.
-- **Liste des pseudos** : double-clic → conversation privée ; clic droit → whois, version,
-  liste XDCC, op/voice, expulsion.
+- **Liste des pseudos** : un clic sélectionne un pseudo (le survol est aussi marqué ; un pseudo
+  trop long pour la largeur est coupé, et complet dans une bulle au survol) ; double-clic →
+  conversation privée ; clic droit → whois, version, liste XDCC, op/voice, expulsion.
 - **Liens** : un clic sur une adresse web l'ouvre dans le navigateur par défaut (nouvel onglet
   du navigateur déjà ouvert), un clic sur un `#canal` le rejoint, y compris précédé d'un rang
   comme dans un /whois (`@#canal`, `+#canal`, `%#canal`).
 - **Défilement** : `Page préc.` / `Page suiv.` d'une page, `Ctrl+↑` / `Ctrl+↓` d'une ligne,
   `Ctrl+L` jusqu'au trait des lignes lues, `Ctrl+Début` / `Ctrl+Fin` tout en haut / tout en bas
   (la vue suit alors de nouveau les nouvelles lignes) quand la saisie est vide, sinon ils y
-  déplacent le curseur ; dans la fenêtre principale ou la fenêtre séparée qui a le focus. Avec `Shift` en
-  plus, ces touches sélectionnent dans la saisie, comme d'habitude.
+  déplacent le curseur ; dans la fenêtre principale ou la fenêtre séparée qui a le focus. Avec
+  `Maj` en plus, ces touches sélectionnent dans la saisie, comme d'habitude.
 - **Saisie** : `Entrée` envoie, `Ctrl+Entrée` envoie comme du texte même ce qui commence par `/`,
   `Tab` complète les pseudos, `↑` `↓` rappellent l'historique, `Ctrl+←` / `Ctrl+→` sautent de mot
-  en mot, `Ctrl+Z` annule, `Ctrl+Y` ou `Ctrl+Shift+Z` rétablit, `Ctrl+K` couleur, `Ctrl+B` gras
+  en mot, `Ctrl+Z` annule, `Ctrl+Y` ou `Ctrl+Maj+Z` rétablit, `Ctrl+K` couleur, `Ctrl+B` gras
   (Fixedsys n'ayant pas de variante grasse, le texte est épaissi d'un pixel, comme Windows le
   fait pour les polices bitmap), `Ctrl+U` souligné, `Ctrl+I` italique, `Ctrl+O` texte normal.
   `/help` (ou *Aide → Commandes*) ouvre la fenêtre d'aide, comme dans mIRC : les commandes
@@ -242,12 +244,15 @@ l'exécutable est utilisé à la place.
   affiché dans sa fenêtre, et pas redemandé.
 - Fenêtre **Transferts** : la file (monter ▲, descendre ▼, annuler, relancer) et les réceptions
   (progression, débit, temps restant, durée du téléchargement ; ouvrir le fichier reçu avec le
-  logiciel associé, ou l'afficher dans son dossier) ; boutons
-  *Retirer les terminés* et *Ouvrir le dossier de téléchargement*. Sous Windows, un onglet de
+  logiciel associé, ou l'afficher dans son dossier) ; boutons *Retirer les terminés*
+  (`Ctrl+Maj+X`) et *Ouvrir le dossier de téléchargement* (`Ctrl+Maj+D`), deux raccourcis
+  actifs quelle que soit la fenêtre affichée, comme `Ctrl+J`. Sous Windows, un onglet de
   l'Explorateur déjà ouvert sur le dossier est réactivé au lieu d'en ouvrir un autre. Dans
-  l'arborescence, sous *Transferts* : le nombre de transferts en cours et en file, puis une
-  barre de progression d'ensemble des réceptions (taille reçue / totale), avec le débit et le
-  temps restant.
+  l'arborescence, sous *Transferts*, tant que la fenêtre n'a pas été vidée : le nombre de
+  transferts en cours, en file et terminés, une barre de progression d'ensemble (taille reçue /
+  totale, sans les réceptions échouées ou annulées), puis le débit et le temps restant pendant
+  une réception. Sous Windows, la progression s'affiche aussi sur le bouton du programme dans la
+  barre des tâches, pendant les réceptions.
 
 ## Police
 

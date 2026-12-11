@@ -2402,9 +2402,11 @@ Commandes :
   /ns /cs /ms … message   (NickServ, ChanServ, MemoServ…)   /raw ligne   /reconnect   /disconnect
   /xdcc bot #1,#3,#5-#8   file de téléchargement (aussi : /msg bot xdcc send #1)
   /xdcc list bot   /xdcc cancel   /dcc : fenêtre des transferts
-Fenêtres : Ctrl+Tab ou Ctrl+Page suiv. suivante, Ctrl+Shift+Tab ou Ctrl+Page préc. précédente,
+Fenêtres : Ctrl+Tab ou Ctrl+Page suiv. suivante, Ctrl+Maj+Tab ou Ctrl+Page préc. précédente,
   Alt+← Alt+→ visitée avant / après, Ctrl+W fermer ;
   F1 aide, Alt+O options, Échap ou Alt+F4 fermer la boîte de dialogue.
+Transferts : Ctrl+J fenêtre, Ctrl+Maj+X retirer les terminés,
+  Ctrl+Maj+D dossier de téléchargement.
 Défilement : Page préc. Page suiv. une page, Ctrl+↑ Ctrl+↓ une ligne, Ctrl+L trait des lignes lues,
   Ctrl+Début Ctrl+Fin tout en haut / tout en bas (saisie vide).
 Saisie : Ctrl+Entrée envoyer comme du texte, Tab complétion des pseudos, ↑ ↓ historique,
@@ -2422,6 +2424,7 @@ Commands:
 Windows: Ctrl+Tab or Ctrl+Page Down next, Ctrl+Shift+Tab or Ctrl+Page Up previous,
   Alt+← Alt+→ back / forward, Ctrl+W close;
   F1 help, Alt+O options, Escape or Alt+F4 close the dialog.
+Transfers: Ctrl+J window, Ctrl+Shift+X remove finished, Ctrl+Shift+D download folder.
 Scrolling: Page Up Page Down one page, Ctrl+↑ Ctrl+↓ one line, Ctrl+L read marker,
   Ctrl+Home Ctrl+End top / bottom (empty input).
 Input: Ctrl+Enter send as plain text, Tab nick completion, ↑ ↓ history,
