@@ -434,7 +434,7 @@ fn window_title(st: &State, focus: &Focus) -> String {
 }
 
 impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         let state = self.state.clone();
         let mut st = lock(&state);
@@ -487,13 +487,6 @@ impl eframe::App for App {
         self.caches.retain(|(viewport, focus), _| {
             Self::exists(&st, focus) && (*viewport == ViewportId::ROOT || detached.iter().any(|(_, v)| v == viewport))
         });
-        // Clignotement si aucune fenêtre du logiciel (principale ou séparée) n'a le focus.
-        if std::mem::take(&mut st.attention)
-            && self.focused_detached.is_none()
-            && !ctx.input(|i| i.viewport().focused.unwrap_or(true))
-        {
-            ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(UserAttentionType::Informational));
-        }
         self.dialog_keys(&ctx, &st);
         self.switch_keys(&ctx, &st);
 
@@ -550,6 +543,21 @@ impl eframe::App for App {
             Focus::Buffer(id, key) => Some((*id, key.clone())),
             Focus::Transfers => None,
         };
+    }
+
+    /// Appelée avant chaque `ui`, et seule quand la fenêtre principale est réduite ou masquée
+    /// (`ui` ne l'est alors plus) : ce qui doit suivre les évènements même sans être vu.
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        let state = self.state.clone();
+        let mut st = lock(&state);
+        // Clignotement si aucune fenêtre du logiciel (principale ou séparée) n'a le focus.
+        if std::mem::take(&mut st.attention)
+            && self.focused_detached.is_none()
+            && !ctx.input(|i| i.viewport().focused.unwrap_or(true))
+        {
+            ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(UserAttentionType::Informational));
+        }
+        // Retirée dès la fin de la dernière réception, même fenêtre réduite.
         self.taskbar.set(frame, transfers::progress(&st));
         // Progression des transferts en cours.
         if st.transfers.iter().any(|t| !t.status.finished()) {
@@ -2188,6 +2196,30 @@ mod tests {
         app.close(&st, &Focus::Transfers);
         assert_eq!(app.selected, Focus::Transfers);
         assert_eq!(app.detached.len(), 1);
+    }
+
+    /// Fenêtre réduite : seule `logic` tourne (pas `ui`), et un message qui le demande fait
+    /// quand même clignoter le bouton de la barre des tâches, une fois.
+    #[test]
+    fn hidden_window_logic() {
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = App::new(&cc, (Config::default(), false, None));
+        let mut frame = eframe::Frame::_new_kittest();
+        let mut input = egui::RawInput::default();
+        let info = input.viewports.entry(ViewportId::ROOT).or_default();
+        info.focused = Some(false);
+        info.minimized = Some(true);
+        let mut run = |app: &mut App| {
+            ctx.run_logic(&input, |ctx| eframe::App::logic(app, ctx, &mut frame))
+                .viewport_commands
+                .remove(&ViewportId::ROOT)
+                .unwrap_or_default()
+        };
+        let attention = ViewportCommand::RequestUserAttention(UserAttentionType::Informational);
+        lock(&app.state).attention = true;
+        assert!(run(&mut app).contains(&attention));
+        assert!(!run(&mut app).contains(&attention));
     }
 
     /// Toute l'interface, sans fenêtre : fenêtres, onglets d'options, transferts, fenêtre détachée.

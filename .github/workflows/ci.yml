@@ -33,7 +33,8 @@ jobs:
           targets: x86_64-pc-windows-gnu
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
-      # ring contient du C : zig le compile pour Windows, comme pour les exécutables.
+      # aws-lc (cryptographie TLS) contient du C : zig le compile pour Windows, comme pour les
+      # exécutables.
       # zig depuis son paquet PyPI officiel, à l'empreinte vérifiée (l'action setup-zig tourne
       # encore sous Node.js 20).
       - name: zig 0.16.0

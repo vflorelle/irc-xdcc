@@ -175,7 +175,7 @@ async fn write_lines(mut writer: impl AsyncWrite + Unpin, mut out_rx: UnboundedR
 }
 
 fn tls_config(accept_invalid: bool) -> ClientConfig {
-    let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
+    let provider = Arc::new(tokio_rustls::rustls::crypto::aws_lc_rs::default_provider());
     let builder = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
         .expect("versions TLS par défaut");

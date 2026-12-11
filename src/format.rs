@@ -327,6 +327,7 @@ fn restyle(job: &mut LayoutJob, ranges: &[Range<usize>], change: impl Fn(&mut Te
         for (i, pair) in cuts.windows(2).enumerate() {
             let mut part = LayoutSection {
                 leading_space: if i == 0 { section.leading_space } else { 0.0 },
+                wrap_indent: section.wrap_indent,
                 byte_range: ByteIndex(pair[0])..ByteIndex(pair[1]),
                 format: section.format.clone(),
             };

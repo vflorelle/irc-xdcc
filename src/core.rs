@@ -2667,7 +2667,7 @@ pub fn human_size(bytes: u64) -> String {
 fn format_date(unix: i64) -> Option<String> {
     let time = jiff::Timestamp::from_second(unix)
         .ok()?
-        .to_zoned(jiff::tz::TimeZone::system());
+        .to_zoned_datetime(jiff::tz::TimeZone::system());
     let format = if crate::i18n::french() {
         "le %d/%m/%Y à %H:%M"
     } else {
@@ -2679,7 +2679,7 @@ fn format_date(unix: i64) -> Option<String> {
 fn timestamp(format: &str) -> String {
     use std::fmt::Write;
     let mut text = String::new();
-    if format.is_empty() || write!(text, "{}", jiff::Zoned::now().strftime(format)).is_err() {
+    if format.is_empty() || write!(text, "{}", jiff::ZonedDateTime::now().strftime(format)).is_err() {
         return String::new();
     }
     text
